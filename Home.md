@@ -1,1 +1,76 @@
 Welcome to the Coverage_Quant wiki!
+
+Coverage_Quant is a snakemake workflow to automatically quantify sample coverage across a set of reference genomes/MAGs using local and/or SRA samples.
+
+# Setup and installation
+To install the workflow simply pull it from githib.
+```bash
+git clone git@github.com:TimothyStephens/Coverage_Quant.git
+```
+
+Then setup the conda environment which we will use to run the snakemake workflow.
+```bash
+conda env create -f environment.yaml
+conda activate Coverage_Quant
+```
+
+
+# Workflow config
+To run the workflow you will need to have two config/metadata files prepared.
+
+The first config/metadata file is the `config/config.yaml` file.
+ - The `config/example.config.yaml` provides a template of the minimal config file.
+When you want to run one of thse workflows make a copy of the relevant config file and fill it out.
+The main params that need to be changed are:
+ - `project_name`  The name of this project. A directory with the same name will be created in `results/` and is where the final analysis will be stored.
+ - `samples`:      The path to the `samples.tsv` file to use for analysis.
+ - `ref_path`:     The name and location of the reference genes/CDS to use for analysis. 
+ - `g2s_path`:     The name and location to a tab-delimited text file listing the MAG_id (1st col) and sequence names of the scaffolds in each MAG (2nd col) - One line per sequence name. e.g., Line 1:`MAG1 [tab] seq1`, Line 2:`MAG1 [tab] seq2`, etc.
+
+The second config/metadata file is the `config/samples.tsv` file.
+This file lists the names and locations of all samples that will be considered by the workflow. Any additional columns that are present in this file will be ignored, but maybe useful for downstream plotting (e.g., putative species, collection location, etc.).
+ - `sample_id`  The ID of the sample
+ - `unit`       A number used to differentiate samples with multiple input read sets. If you only have one set of reads per sample then keep this number as `1`. If you have multiple seqs of reads per sample then give each set a different number. Reads from the same sample_id but different "units" will be QC'ed and trimmed separatly, then combined, then mapped and coverage calculated.
+ - `lib_type`   Lets you specify if the reads are paired-end ("pe") or single-end ("se").
+ - `fq1`        Location (absolute path) of the 1st read file OR the SRA ID of the sample which you wish the workflow to download and process for you.
+ - `fq2`        Location (absolute path) of the 2nd read file (if present) OR the SRA ID of the sample which you wish the workflow to download and process for you. If you have samples that are single end, omit this column for those samples.
+
+NOTE:
+ - For SRA ID samples. You need to tell the workflow to expect the downloaded files to be single or paired-end. To specify paired-end you simply need to list the SRA ID in the `fq1` and `fq2` columns, to specify single-end specify the SRA ID in just the `fq1` column and omit the `fq2` column.
+ - You can run each workflow multiple times with different subsets of samples. Just change the `project_name` in the config file and snakemake will do the rest. 
+ - If you wish to add more samples to an existing project, simply add them to the config file and let snakemake do the rest.
+ - Default config values are stored in `workflow/config.default.yaml`. If you want to modify them globally then do so in the `config.default.yaml` file, if you want to do it for a single project, simply add them to your project config file. The project config file provided by the user will overwrite any params in the global default file, so it is OK for a param to be set in both.
+
+
+# Running the workflow
+This workflow only has a single part ("coverage"), although it has been designed in such a way that additional parts can be added in the future.
+The `Coverage_Quant.py` script handels the high level running and organization of the workflow.
+
+Use CoverM to quantify MAG abundance in each sample. Will download (if needed) and trim reads before mapping.
+```bash
+conda activate Coverage_Quant
+./Coverage_Quant.py --module coverage --configfile config/config.yaml
+```
+Once the workflow has finished it should have generated a report for all the major outputs and plots. This report will be in the project results directory, it will the form of a HTML file which will be contained in a zip file, and will be named after the workflow that you ran (i.e., the report HTML will be in `/results/project_name/report.zip`).
+
+
+
+# Notes
+If you want to stop the scheduling of new jobs and wait for all running jobs to be finished, you can send a TERM signal, e.g., via
+```bash
+killall -TERM snakemake
+```
+
+
+
+# Results
+Results files produced by this workflow will be in `results/project_name/`, where `project_name` is whatever you specified in the config file.
+
+## `report.zip`
+A HTML report that summarizes all plots and run stats for the given workflow.
+
+## `results/project_name/mapping/ref_name/coverage.tsv.gz`
+CoverM results.
+
+
+
